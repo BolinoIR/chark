@@ -153,6 +153,27 @@ client.auth.account_discovery("someone@example.com")
   invalidates the server session; `client.settings.revoke_other_sessions()`
   signs out every *other* device.
 
+## Multiple accounts
+
+Use a named session profile to keep accounts logged in concurrently, with one
+client per account:
+
+```python
+from hark import HarkClient
+
+with HarkClient(session_name="personal") as personal, HarkClient(session_name="work") as work:
+    print(personal.get_current_user().email)
+    print(work.get_current_user().email)
+```
+
+The default profile remains `default`; named profiles use separate keyring
+entries and, when keyring is unavailable, files under `~/.hark/sessions/`.
+For accounts offered by Hark's in-app account switcher, use
+`client.auth.list_accounts()` and `client.auth.switch_account(account_id)`;
+this switches the identity in that one profile rather than opening a parallel
+session. See [`MULTI_SESSION.md`](MULTI_SESSION.md) for examples and the
+verification boundary for the switch route.
+
 ## Security notes
 
 * The SDK implements **only** what a signed-in user can do in the official

@@ -42,8 +42,24 @@ def _record_history_transport():
 
 def test_list_conversations(client):
     conversations = client.chat.list_conversations()
-    assert [c.id for c in conversations] == ["conv_main", "conv_proj_1"]
+    assert [c.id for c in conversations] == ["conv_main", "conv_proj_1", "conv_proj_archived"]
     assert conversations[1].title == "Trip planning"
+
+
+def test_list_projects(client):
+    projects = client.chat.list_projects()
+    assert [project.id for project in projects] == ["conv_proj_1", "conv_proj_archived"]
+    assert projects[0].kind == "project"
+    assert [project.id for project in client.chat.list_projects(include_archived=False)] == ["conv_proj_1"]
+
+
+async def test_async_list_projects(transport):
+    async with AsyncHarkClient(transport=transport, store=None, auto_load_session=False) as client:
+        client.import_session_token("good")
+        projects = await client.chat.list_projects()
+        assert [project.id for project in projects] == ["conv_proj_1", "conv_proj_archived"]
+        active = await client.chat.list_projects(include_archived=False)
+        assert [project.id for project in active] == ["conv_proj_1"]
 
 
 def test_get_main_conversation(client):
@@ -51,6 +67,21 @@ def test_get_main_conversation(client):
     assert main.id == "conv_main"
     # the SDK sent the timezone like the web client does
     assert main.raw["timezone"]
+
+
+def test_get_project_falls_back_to_conversation_collection(client):
+    project = client.chat.get_conversation("conv_proj_1")
+    assert project.id == "conv_proj_1"
+    assert project.kind == "project"
+    assert project.title == "Trip planning"
+
+
+async def test_async_get_project_falls_back_to_conversation_collection(transport):
+    async with AsyncHarkClient(transport=transport, store=None, auto_load_session=False) as client:
+        client.import_session_token("good")
+        project = await client.chat.get_conversation("conv_proj_1")
+        assert project.id == "conv_proj_1"
+        assert project.kind == "project"
 
 
 def test_conversation_status(client):

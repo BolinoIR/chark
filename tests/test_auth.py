@@ -5,6 +5,7 @@ import pytest
 from hark import (
     LEGACY_SESSION_COOKIE_NAME,
     SESSION_COOKIE_NAME,
+    AsyncHarkClient,
     CaptchaRequiredError,
     HarkClient,
     SessionExpiredError,
@@ -37,6 +38,42 @@ def test_whoami(client):
 def test_account_discovery(client):
     result = client.auth.account_discovery("ada@example.com")
     assert result == {"exists": True, "hasPassword": True}
+
+
+def test_list_and_switch_accounts(transport, state, tmp_path):
+    store = FileSessionStore(tmp_path / "work.json")
+    client = HarkClient(
+        session_token="good", transport=transport, store=store, auto_load_session=False
+    )
+    switcher = client.auth.list_accounts()
+    assert [account.id for account in switcher.accounts] == ["account_primary", "account_work"]
+    assert switcher.active_account_id == "account_primary"
+    assert switcher.accounts[1].organization == {"name": "Work"}
+
+    client.get_current_user()
+    response = client.auth.switch_account("account_work")
+    assert response == {"success": True, "accountId": "account_work"}
+    assert state["switched_account_id"] == "account_work"
+    assert client._current_user is None
+    assert store.load().cookies[SESSION_COOKIE_NAME] == "switched"
+    client.close()
+
+
+def test_switch_account_rejects_empty_id(client):
+    with pytest.raises(ValueError, match="account_id must be a non-empty string"):
+        client.auth.switch_account(" ")
+
+
+async def test_async_list_and_switch_accounts(transport, tmp_path):
+    store = FileSessionStore(tmp_path / "async-work.json")
+    async with AsyncHarkClient(
+        session_token="good", transport=transport, store=store, auto_load_session=False
+    ) as client:
+        switcher = await client.auth.list_accounts()
+        assert switcher.accounts[0].id == "account_primary"
+        response = await client.auth.switch_account("account_work")
+        assert response["accountId"] == "account_work"
+        assert store.load().cookies[SESSION_COOKIE_NAME] == "switched"
 
 
 def test_email_otp_login_full_flow(transport, state, tmp_path):

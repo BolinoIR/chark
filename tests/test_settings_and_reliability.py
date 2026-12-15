@@ -24,10 +24,29 @@ def test_device_sessions(client, state):
     assert state["revoked"] is True
 
 
+def test_list_connections(client):
+    connections = client.settings.list_connections()
+    assert [connector.id for connector in connections.connectors] == ["github", "slack"]
+    assert connections.connectors[0].connected is True
+    assert connections.connectors[0].accounts[0]["usable"] is True
+    assert connections.custom_connectors[0]["host"] == "example.test"
+    assert connections.managed_accounts[0]["status"] == "connected"
+    assert connections.managed_logins[0]["status"] == "not_signed_in"
+
+
 def test_billing_summary(client):
     summary = client.settings.get_billing_summary()
     assert summary.raw["plan"] == "pro"
     assert summary.plan == "pro"  # lenient passthrough
+
+
+def test_remaining_usage(client):
+    usage = client.settings.get_remaining_usage()
+    assert usage["hark_tokens"]["daily"]["remaining"] == 970
+    assert usage["hark_tokens"]["daily"]["used_percent"] == 3
+    assert usage["hark_tokens"]["monthly"]["remaining"] == 4050
+    assert usage["hark_tokens"]["monthly"]["used_percent"] == 19
+    assert usage["per_feature"][0]["count"]["remaining"] == 2
 
 
 def test_billing_options_retries_on_429(client, state):
@@ -124,7 +143,7 @@ async def test_async_client_end_to_end(transport, tmp_path):
         assert me.email == "ada@example.com"
 
         conversations = await client.chat.list_conversations()
-        assert len(conversations) == 2
+        assert len(conversations) == 3
 
         page = await client.chat.get_history("conv_main")
         assert page.seq == 42
@@ -137,6 +156,20 @@ async def test_async_client_end_to_end(transport, tmp_path):
 
         options = await client.settings.get_billing_options()  # exercises 429 retry path
         assert "plans" in options
+
+
+async def test_async_connections_and_remaining_usage(transport):
+    from hark import AsyncHarkClient
+
+    async with AsyncHarkClient(transport=transport, store=None, auto_load_session=False) as client:
+        client.import_session_token("good")
+        connections = await client.settings.list_connections()
+        assert [connector.id for connector in connections.connectors] == ["github", "slack"]
+        assert connections.custom_connectors[0]["service"] == "custom"
+
+        usage = await client.settings.get_remaining_usage()
+        assert usage["hark_tokens"]["daily"]["remaining"] == 970
+        assert usage["hark_tokens"]["monthly"]["remaining"] == 4050
 
 
 async def test_async_iter_messages(transport):

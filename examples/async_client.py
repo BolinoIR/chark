@@ -14,6 +14,8 @@ from hark.realtime import poll_events
 
 async def main() -> None:
     token = os.environ.get("HARK_SESSION_TOKEN")
+    if not token:
+        raise SystemExit("Set HARK_SESSION_TOKEN before running this example.")
     async with AsyncHarkClient(session_token=token) as client:
         me = await client.get_current_user()
         print(f"Signed in as {me.name}")
@@ -34,12 +36,40 @@ async def main() -> None:
             await client.send_message("What can you help me with today?")
 
         async def watcher() -> None:
-            async for event in poll_events(client, conversation_id=main_id, interval=3.0):
+            async for event in poll_events(
+                client, conversation_id=main_id, interval=3.0, follow_status=True
+            ):
+                if event.kind == "status_change":
+                    print(f"[status_change] {event.payload}")
+                    continue
+                reply_ready = False
                 for message in event.messages:
-                    print(f"[{event.kind}] {message.role or 'hark'}: {message.content[:140]}")
-                # stop after the agent's first reply
-                if event.kind == "message_received" and event.messages and \
-                        event.messages[0].role == "assistant":
+                    if message.role == "assistant":
+                        narration_line = (
+                            message.narration.get("line") if message.narration else None
+                        )
+                        if message.content and message.is_streaming is not True:
+                            print(f"[{event.kind}] assistant: {message.content}")
+                        elif isinstance(narration_line, str) and narration_line.strip():
+                            print(f"[assistant_activity] {narration_line}")
+                        elif message.content:
+                            print("[assistant_activity] streaming answer")
+                        else:
+                            activity = []
+                            if message.job_status:
+                                activity.append(f"job={message.job_status}")
+                            if message.is_streaming:
+                                activity.append("streaming")
+                            activity.extend(
+                                f"{call.tool_name or 'tool'}={call.status or 'active'}"
+                                for call in message.tool_calls
+                            )
+                            print(f"[assistant_activity] {', '.join(activity) or 'Hark is working'}")
+                        reply_ready = bool(message.content.strip()) and message.is_streaming is not True
+                    else:
+                        print(f"[{event.kind}] {message.role or 'hark'}: {message.content}")
+                # Empty assistant job records are progress, not the final reply.
+                if reply_ready:
                     break
 
         await asyncio.wait_for(

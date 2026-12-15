@@ -31,10 +31,14 @@ else:  # Python 3.10
     from typing_extensions import Self
 
 __all__ = [
+    "AccountSwitcher",
     "BillingSummary",
+    "ConnectionInventory",
+    "Connector",
     "Conversation",
     "ConversationStatus",
     "Cursor",
+    "HarkAccount",
     "HarkModel",
     "HistoryPage",
     "Message",
@@ -143,6 +147,38 @@ class SessionInfo(HarkModel):
 
 
 @dataclass
+class HarkAccount(HarkModel):
+    """An account available in Hark's authenticated account switcher."""
+
+    id: str | None = None
+    organization: Any = None
+    raw: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class AccountSwitcher(HarkModel):
+    """Current account-switcher state from Better Auth's ``/accounts`` route."""
+
+    accounts: list[HarkAccount] = field(default_factory=list)
+    active_account_id: str | None = None
+    last_account_id: str | None = None
+    signed_in_account_id: str | None = None
+    behind_sign_in: bool | None = None
+    raw: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> AccountSwitcher:
+        switcher = super().from_dict(data)
+        accounts = data.get("accounts")
+        switcher.accounts = (
+            [HarkAccount.from_dict(account) for account in accounts if isinstance(account, Mapping)]
+            if isinstance(accounts, list)
+            else []
+        )
+        return switcher
+
+
+@dataclass
 class Conversation(HarkModel):
     """A chat thread.
 
@@ -180,6 +216,46 @@ class ConversationStatus(HarkModel):
     conversation_id: str | None = None
     status: str | None = None
     unread: bool | None = None
+    raw: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class Connector(HarkModel):
+    """One provider returned by ``GET /api/connectors`` and its link state."""
+
+    id: str | None = None
+    display_name: str | None = None
+    connected: bool | None = None
+    configured: bool | None = None
+    needs_reconnect: bool | None = None
+    link_mode: str | None = None
+    icon_url: str | None = None
+    icon_url_dark: str | None = None
+    accounts: list[dict[str, Any]] = field(default_factory=list)
+    capabilities: Any = None
+    setup: Any = None
+    raw: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> Connector:
+        connector = super().from_dict(data)
+        accounts = data.get("accounts")
+        connector.accounts = (
+            [dict(account) for account in accounts if isinstance(account, Mapping)]
+            if isinstance(accounts, list)
+            else []
+        )
+        return connector
+
+
+@dataclass
+class ConnectionInventory(HarkModel):
+    """Combined response data shown on Hark's Connections settings page."""
+
+    connectors: list[Connector] = field(default_factory=list)
+    custom_connectors: list[dict[str, Any]] = field(default_factory=list)
+    managed_accounts: list[dict[str, Any]] = field(default_factory=list)
+    managed_logins: list[dict[str, Any]] = field(default_factory=list)
     raw: dict[str, Any] = field(default_factory=dict)
 
 
@@ -239,6 +315,12 @@ class Message(HarkModel):
     dispatch_id: str | None = None
     tool_use_id: str | None = None
     turn_id: str | None = None
+    job_status: str | None = None
+    is_streaming: bool | None = None
+    narration: dict[str, Any] | None = None
+    answers_person: bool | None = None
+    triggered_by_message_id: str | None = None
+    answers_message_ids: list[str] = field(default_factory=list)
     tool_calls: list[ToolCall] = field(default_factory=list)
     raw: dict[str, Any] = field(default_factory=dict)
 
@@ -247,8 +329,20 @@ class Message(HarkModel):
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Message:
         msg = super().from_dict(data)
-        if isinstance(msg.raw.get("toolCalls"), list):
-            msg.tool_calls = [ToolCall.from_dict(tc) for tc in msg.raw["toolCalls"] if isinstance(tc, Mapping)]
+        tool_calls = msg.raw.get("toolCalls")
+        msg.tool_calls = (
+            [ToolCall.from_dict(tc) for tc in tool_calls if isinstance(tc, Mapping)]
+            if isinstance(tool_calls, list)
+            else []
+        )
+        narration = msg.raw.get("narration")
+        msg.narration = dict(narration) if isinstance(narration, Mapping) else None
+        answer_ids = msg.raw.get("answersMessageIds")
+        msg.answers_message_ids = (
+            [str(message_id) for message_id in answer_ids if message_id is not None]
+            if isinstance(answer_ids, list)
+            else []
+        )
         if msg.conversation_id is None and isinstance(msg.raw.get("conversationId"), str):
             msg.conversation_id = msg.raw["conversationId"]
         if msg.created_at is None and msg.raw.get("timestamp") is not None:
@@ -405,9 +499,92 @@ class BillingSummary(HarkModel):
 
     raw: dict[str, Any] = field(default_factory=dict)
 
+    @property
+    def remaining_usage(self) -> dict[str, Any]:
+        """Compute remaining token and per-feature allowances from the summary."""
+        meters = self.raw.get("meters")
+        if not isinstance(meters, Mapping):
+            return {}
+
+        result: dict[str, Any] = {}
+        token_meter = meters.get("harkTokens")
+        if isinstance(token_meter, Mapping):
+            result["hark_tokens"] = {
+                "daily": _usage_counter(
+                    token_meter.get("dailyUsed"),
+                    token_meter.get("dailyLimit"),
+                    token_meter.get("dailyResetsAt"),
+                ),
+                "monthly": _usage_counter(
+                    token_meter.get("poolUsed"),
+                    token_meter.get("poolLimit"),
+                    token_meter.get("poolResetsAt"),
+                ),
+            }
+
+        feature_meters = meters.get("perFeature")
+        if isinstance(feature_meters, list):
+            result["per_feature"] = [
+                _feature_usage(feature)
+                for feature in feature_meters
+                if isinstance(feature, Mapping)
+            ]
+        return result
+
     def __getattr__(self, item: str) -> Any:
         # Lenient passthrough for the many billing fields we do not model.
         try:
             return self.raw[_camelize(item)]
         except KeyError as exc:
             raise AttributeError(item) from exc
+
+
+def _remaining_amount(used: Any, limit: Any) -> int | float | None:
+    if (
+        isinstance(used, (int, float))
+        and not isinstance(used, bool)
+        and isinstance(limit, (int, float))
+        and not isinstance(limit, bool)
+    ):
+        return max(0, limit - used)
+    return None
+
+
+def _usage_counter(used: Any, limit: Any, resets_at: Any = None) -> dict[str, Any]:
+    used_percent: int | None = None
+    remaining_percent: int | None = None
+    if (
+        isinstance(used, (int, float))
+        and not isinstance(used, bool)
+        and isinstance(limit, (int, float))
+        and not isinstance(limit, bool)
+        and limit > 0
+    ):
+        used_percent = int(min(100, max(0, used / limit * 100)))
+        remaining_percent = 100 - used_percent
+    return {
+        "used": used,
+        "limit": limit,
+        "remaining": _remaining_amount(used, limit),
+        "used_percent": used_percent,
+        "remaining_percent": remaining_percent,
+        "resets_at": resets_at,
+    }
+
+
+def _feature_usage(feature: Mapping[str, Any]) -> dict[str, Any]:
+    usage: dict[str, Any] = {
+        "feature": feature.get("feature"),
+        "meter": feature.get("meter"),
+        "period": feature.get("period"),
+        "resets_at": feature.get("resetsAt"),
+    }
+    counter_fields = (
+        ("count", "countUsed", "countLimit"),
+        ("hark_tokens", "harkUsed", "harkLimit"),
+        ("duration_ms", "durationUsedMs", "durationLimitMs"),
+    )
+    for label, used_key, limit_key in counter_fields:
+        if used_key in feature or limit_key in feature:
+            usage[label] = _usage_counter(feature.get(used_key), feature.get(limit_key))
+    return usage

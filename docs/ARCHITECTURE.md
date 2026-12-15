@@ -13,9 +13,9 @@ src/hark/
 ├── auth.py           SyncAuthService / AsyncAuthService — login flows,
 │                     session import/export, Better Auth escape hatch
 ├── chat.py           SyncChatService / AsyncChatService — conversations,
-│                     history paging, send, search, feedback
+│                     history paging, send, search, feedback; Projects use the same Conversation ID APIs
 ├── settings.py       SyncSettingsService / AsyncSettingsService — profile,
-│                     preferences, devices, billing, onboarding
+│                     preferences, devices, connections, billing, onboarding
 ├── realtime.py       RealtimeMonitor (thread) + async poll_events() —
 │                     polling-based emulation of the web app's push kinds
 ├── models.py         lenient dataclass models (from_dict keeps .raw)
@@ -102,16 +102,30 @@ as the web client).
 Stores: `KeyringSessionStore` (OS keyring via the optional `keyring`
 extra; auto-fallback) and `FileSessionStore` (`~/.hark/session.json`,
 mode 0600). Both serialize the full cookie jar — including Cloudflare
-cookies — as plain JSON.
+cookies — as plain JSON. `session_name=` selects an independent keyring
+entry and file fallback, so multiple clients can keep separate accounts
+active concurrently. `auth.switch_account()` instead changes the account
+inside one client's current profile.
 
 ## Realtime design
 
 The browser gets push via FCM/Web Push; a Python client cannot and should
-not impersonate that. `realtime.py` polls the same endpoints the web client
-uses for sync (`/conversations/status`, `/messages/history?after=`), diffs
-them, and emits `RealtimeEvent`s whose `kind` matches the web app's
-notification kinds. Interval defaults to 5 s with ±20% jitter; polls are
-cheap authenticated GETs, identical in every way to a user with a tab open.
+not impersonate that. `realtime.py` polls `/conversations/status` for state
+changes and `/messages/history` for new messages. Legacy history shapes use
+`after` cursor polling; the current `shape="records"` response is polled as a
+full snapshot and diffed by message ID and record state. This detects both new
+assistant replies and updates to existing job records (`jobStatus`,
+`isStreaming`, and `narration.line`), emitting `message_updated` when a seen
+record changes. Live checks found that an `after` request can return an empty
+records envelope even when the full snapshot already contains the assistant
+reply. Interval defaults to 5 s with about 20% jitter; polls are authenticated
+GETs.
+
+Projects are `Conversation` records too. `chat.list_projects()` filters the
+conversation list; history, send, archive, and other conversation-scoped
+methods accept a Project ID. `get_conversation()` falls back to the collection
+if the per-ID route returns 405 for a Project. Project creation is initiated
+through Hark in chat because no direct creation endpoint has been verified.
 
 ## Extending
 

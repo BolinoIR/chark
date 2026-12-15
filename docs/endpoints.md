@@ -57,7 +57,8 @@ powered by **Better Auth**. Voice dictation uses a WebSocket at
 | `/auth/2fa/methods` | GET | 🔍 verified-bundle | available second factors |
 | `/auth/signup-age` / `/auth/signup-card` | POST | 🔍 verified-bundle | age-gate during signup `{identifier, kind, ...}` |
 | `/auth/age-check/card` | POST | 🔍 verified-bundle | age-check outcome |
-| `/auth/accounts` / `/auth/accounts/enter` | GET / POST | 🔍 verified-bundle | multi-account switcher `{accountId}` |
+| `/auth/accounts` | GET | ✅ verified-live | account switcher state (`accounts`, active/signed-in IDs) |
+| `/auth/accounts/enter` | POST | 🔍 verified-bundle | account switcher `{accountId}`; may rotate session cookies |
 | `/auth/account-switch/remember` | POST | 🔍 verified-bundle | `{}` |
 | `/auth/desktop-sign-in/redeem` | POST | 🔍 verified-bundle | desktop (Tauri) flow: `{code, verifier, setCookies}` |
 | `/auth/one-time-codes` *(app API)* | POST | 🔍 verified-bundle | create a one-time code (`/api/one-time-codes`) |
@@ -76,7 +77,7 @@ OAuth error codes observed in bundles: `region_mismatch` (with
 | --- | --- | --- | --- |
 | `/api/conversations` | GET | ✅ verified-live (401) | list all threads (main + Projects) |
 | `/api/conversations/main` | GET | ✅ verified-live (401) | `?timezone=…` — main thread snapshot 🔍 |
-| `/api/conversations/{id}` | GET | 🔍 verified-bundle | conversation detail |
+| `/api/conversations/{id}` | GET | 🔍 verified-bundle | conversation detail; returned 405 for a live Project ID |
 | `/api/conversations/status` | GET | ✅ verified-live (401) | → `{statuses: [{conversationId, status, unread, …}]}` 🔍 |
 | `/api/conversations/{id}/archive` | POST | 🔍 verified-bundle | |
 | `/api/conversations/{id}/unarchive` | POST | 🔍 verified-bundle | |
@@ -89,6 +90,24 @@ OAuth error codes observed in bundles: `region_mismatch` (with
 client — Projects are created by asking Hark in chat (it dispatches a
 tool). The SDK therefore has no `create_conversation()`; send a message and
 let Hark do it, exactly like the app.
+
+A Project is represented by the same `Conversation` model as the main thread.
+`chat.list_projects()` filters the conversation list, and conversation-scoped
+operations accept a Project's `id` (history, send, archive/unarchive,
+mark-read/unread, stop-tool, and realtime monitoring). It accepts
+`include_archived=False` to return only active Projects. Creation is currently
+performed through Hark in chat; no verified direct create, rename, or delete
+endpoint is available to the SDK. `chat.get_conversation(id)` falls back to
+the collection response when the per-ID detail route returns 405, which was
+observed for a live Project. See [`PROJECTS.md`](PROJECTS.md) for the supported
+lifecycle and boundaries.
+
+Named client session stores let scripts keep separate cookie jars for
+different accounts (see [`MULTI_SESSION.md`](MULTI_SESSION.md)). Better Auth's
+account-switcher endpoints are separate: `auth.list_accounts()` enumerates
+accounts available to one signed-in identity, and `auth.switch_account(id)`
+changes that client's active account and saves the resulting cookies to its
+configured session profile.
 
 ---
 
@@ -151,12 +170,19 @@ edge cursor from the oldest/newest returned record when needed:
 Legacy list snapshots and `type: "patches"` responses remain accepted for
 compatibility.
 
+In live checks, requesting `after=<user-message-id>` returned an empty records
+envelope while a fresh full snapshot already contained the assistant reply.
+Realtime polling therefore diffs full snapshots for this shape and retains
+cursor polling for legacy response shapes.
+
 Patch ops (from the client's reducer): `message_add {messageId, afterId,
 value}`, `message_update {messageId, fields}`, `tool_add / tool_update
 {dispatchId, …}`, `panel_update`, `panel_remove`.
 
 Message fields (🔍): `id`, `createdAt/updatedAt` (epoch ms), `dispatchId`,
-`toolUseId`, `turnId`, `status`, `dispatchedAt`, `parentDispatchId`,
+`toolUseId`, `turnId`, `status`, `jobStatus`, `isStreaming`,
+`narration {line}` (assistant activity), `answersPerson`,
+`triggeredByMessageId`, `answersMessageIds`, `dispatchedAt`, `parentDispatchId`,
 `toolCalls[] {dispatchId, toolName, input, status, request, resolution}`,
 `userInputRequest`, `userInputResolution`, `handle`, `query`, `metadata`,
 `rendered`, `cursor`/`cursorLive`.
@@ -210,10 +236,13 @@ Query: `?cid={conversationId}` (mirrors the body's conversation id).
 | `/api/sessions` | GET | ✅ verified-live (401) | device sessions (Settings → Devices) |
 | `/api/sessions/{id}` | DELETE | 🔍 verified-bundle | revoke one device |
 | `/api/sessions` | DELETE | 🔍 verified-bundle | revoke all others |
+| `/api/connectors` | GET | ✅ verified-live | configured integration providers and linked accounts |
+| `/api/connectors/custom` | GET | ✅ verified-live | user-configured custom connector hosts |
+| `/api/managed-credentials` | GET | ✅ verified-live | managed website accounts and login records |
 | `/api/feedback` | POST | 🔍 verified-bundle | Settings → Send Feedback |
 | `/api/feedback/screenshot/presign` | POST | 🔍 verified-bundle | upload pre-signing |
 | `/api/onboarding/prompts` `seen` `typing` | GET/POST | 🔍 verified-bundle | |
-| `/api/billing/summary` | GET | ✅ verified-live (401) | usage/plan summary |
+| `/api/billing/summary` | GET | ✅ verified-live | plan, billing state, and usage meters |
 | `/api/billing/options` | GET | 🔍 verified-bundle | available plans |
 | `/api/billing/checkout` | POST | 🔍 verified-bundle | |
 | `/api/billing/portal` | POST | 🔍 verified-bundle | Stripe-style portal session |
@@ -221,11 +250,25 @@ Query: `?cid={conversationId}` (mirrors the body's conversation id).
 | `/api/billing/auto-topup` (+`/setup`) | GET/POST | 🔍 verified-bundle | |
 | `/api/billing/continue-free` | POST | 🔍 verified-bundle | |
 
+`GET /api/billing/summary` returns usage under `meters`. `meters.harkTokens`
+contains `dailyUsed`/`dailyLimit`/`dailyResetsAt` and
+`poolUsed`/`poolLimit`/`poolResetsAt`; the UI presents the pool meter as the
+monthly limit. `meters.perFeature` contains feature-specific count, token, or
+duration counters. `settings.get_remaining_usage()` computes remaining
+amounts and floored used/remaining percentages without discarding the raw
+summary or reset timestamps.
+
+`settings.list_connections()` combines the three read-only Connections page
+responses into a `ConnectionInventory`: `connectors` is a list of typed
+`Connector` objects, while `custom_connectors`, `managed_accounts`, and
+`managed_logins` retain their full response dictionaries for forward
+compatibility. The raw endpoint responses are also available on `.raw`.
+
 ### Additional surfaces present in the web client (exposed via the generic `client.get/post(...)` escape hatch)
 
 `/api/home/cards` (+`/order`, `/seen`), `/api/home/location`,
-`/api/home/weather`, `/api/home/panels/connected`, `/api/connectors`
-(+`/custom`, `/link-sessions`), `/api/managed-credentials` (+`/disconnect`),
+`/api/home/weather`, `/api/home/panels/connected`, `/api/connectors/link-sessions`,
+`/api/managed-credentials/disconnect`,
 `/api/secrets` (CRUD + `/default`, `/billing-address`),
 `/api/channel-bindings/*` (Slack/Telegram), `/api/organization` (+`/memory`,
 `/memory/files`, `/memory/proposals`, `/skills`, `/mcp-servers`),
@@ -252,14 +295,18 @@ managed_login_ready, home_card, order_action_settled
 
 Delivery in the browser is Web Push (FCM) + `BroadcastChannel` fan-out to
 tabs, with the history endpoint's *patch* responses (see above) as the
-delta format. This SDK emulates the same kinds by polling
-`/conversations/status` and `/messages/history?after=` — see
+delta format. This SDK emulates the push kinds by polling conversation status and message
+history. It also emits the SDK-specific `message_updated` event when a
+previously seen message record changes (for example, an assistant job record
+becoming a completed answer). Async `poll_events(..., follow_status=True)`
+also emits `status_change` events containing the raw status record. See
 `hark/realtime.py`.
 
 ## Schemas as dataclasses
 
 `hark/models.py` maps the wire objects above to dataclasses (`User`,
-`SessionInfo`, `Conversation`, `ConversationStatus`, `Message`, `ToolCall`,
+`SessionInfo`, `Conversation`, `ConversationStatus`, `Connector`,
+`ConnectionInventory`, `Message`, `ToolCall`,
 `Cursor`, `PagePointer`, `HistoryPage`, `SearchResults`,
 `BillingSummary`). Parsing is lenient: known fields are mapped, unknown
 fields remain on `.raw`, so Hark adding fields never breaks the SDK.

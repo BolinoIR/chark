@@ -20,11 +20,11 @@ verification status in [`docs/endpoints.md`](docs/endpoints.md).
 
 | Area | What you get |
 | --- | --- |
-| **Auth** | Email one-time-code login, email+password, phone (SMS), OAuth (Google/Apple) & SSO URL generation, session import, session persistence (OS keyring or 0600 file), automatic re-auth on 401, logout |
-| **Chats** | List conversations (main thread + Projects), conversation metadata, cursor-paginated message history, send messages (idempotent), stop tool runs, pause agent, reactions/feedback, message-PDF export, full-text search, archive/unarchive, mark read/unread, clear |
+| **Auth** | Email one-time-code login, email+password, phone (SMS), OAuth (Google/Apple) & SSO URL generation, named multi-account session profiles, Better Auth account switching, automatic re-auth on 401, logout |
+| **Chats** | List conversations and Projects, cursor-paginated message history, send messages (idempotent), stop tool runs, pause agent, reactions/feedback, message-PDF export, full-text search, archive/unarchive, mark read/unread, clear |
 | **User** | Current user, profile get/update |
-| **Settings** | Location / marketing-email / memory preferences, training consent, device session management (list, revoke, revoke-others), billing summary/options/portal, onboarding, feedback — plus a generic `client.get()/post()/put()/delete()` escape hatch for anything new |
-| **Realtime** | Polling-based monitor emitting the web app's event kinds (`message_received`, `user_input_required`, `task_completed`, …) |
+| **Settings** | Preferences, device sessions, connected integrations and managed accounts, daily/monthly remaining usage, billing, onboarding, feedback — plus a generic `client.get()/post()/put()/delete()` escape hatch |
+| **Realtime** | Polling monitor for new and updated assistant records (`message_received`, `message_updated`, `user_input_required`, `task_completed`, …) |
 | **Reliability** | Retries with `Retry-After` + jittered exponential backoff, timeouts, full exception hierarchy, structured logging, sync **and** asyncio clients |
 
 ## Installation
@@ -89,9 +89,19 @@ for message in client.chat.iter_messages(main.id):
 # Newer-than-X updates (what the web app's live view uses)
 page = client.chat.get_history(main.id, after=page.newest)
 
-# Projects are conversations too
-for conv in client.chat.list_conversations():
-    print(conv.id, conv.title, conv.raw.get("kind"))
+# Projects are conversations; the same history/send/archive methods work by ID
+for project in client.chat.list_projects():
+    print(project.id, project.title)
+    history = client.chat.get_history(project.id)
+    client.send_message("Summarize this project", conversation_id=project.id)
+
+# Archive a project only when you choose to:
+# client.chat.archive_conversation(project_id)
+
+# Project creation is initiated through Hark chat (there is no direct create endpoint).
+# Ask Hark, wait for its confirmation, then refresh the list:
+# client.send_message('Create a Project called "Trip Planning" for my next vacation.')
+projects = client.chat.list_projects()
 
 # Search, archive, react, export
 client.chat.search_messages("dentist")
@@ -100,7 +110,46 @@ client.chat.react("msg_123", "thumbs_up")
 open("msg.pdf", "wb").write(client.chat.get_message_pdf("msg_123"))
 ```
 
+### Connections and usage
+
+```python
+connections = client.settings.list_connections()
+for connector in connections.connectors:
+    print(connector.display_name, connector.connected, connector.accounts)
+for account in connections.managed_accounts:
+    print(account.get("domain"), account.get("status"))
+
+usage = client.settings.get_remaining_usage()
+daily = usage["hark_tokens"]["daily"]
+monthly = usage["hark_tokens"]["monthly"]
+if daily["remaining"] is not None:
+    print(f"Daily: {daily['remaining']:,} tokens remaining ({daily['used_percent']}% used)")
+if monthly["remaining"] is not None:
+    print(f"Monthly: {monthly['remaining']:,} tokens remaining ({monthly['used_percent']}% used)")
+```
+
+`list_connections()` combines the provider connectors, custom connectors, and
+managed account/login records shown on Hark's Connections page. The raw
+responses remain available as `connections.raw`. Usage counters and reset
+timestamps come from the billing summary; per-feature meters are also returned
+when Hark includes them.
+
+To print usage using your existing authenticated session, run
+`python examples/usage.py`. It uses `HARK_SESSION_TOKEN` when set; otherwise,
+the SDK loads its saved session from the configured session store.
+
+For separate simultaneously active accounts and the in-app account switcher,
+see [`docs/MULTI_SESSION.md`](docs/MULTI_SESSION.md). Project operations and
+unsupported lifecycle actions are covered in [`docs/PROJECTS.md`](docs/PROJECTS.md).
+
 ### Realtime monitoring (polling-based)
+
+In addition to new messages, `poll_events()` and `RealtimeMonitor` emit
+`message_updated` when an existing history record changes. Assistant job
+records expose `job_status`, `is_streaming`, and `narration` (for example,
+“Checking recent project changes”); empty assistant records are activity
+updates, not necessarily the final answer. Pass `follow_status=True` to
+`poll_events()` to include status-endpoint changes and their raw payloads.
 
 ```python
 from hark.realtime import RealtimeMonitor
@@ -205,6 +254,8 @@ If Hark ships an official public API, prefer it.
 
 * [`docs/AUTH.md`](docs/AUTH.md) — authentication deep-dive: flows, cookies,
   captcha, session import, keyring storage, security notes
+* [`docs/MULTI_SESSION.md`](docs/MULTI_SESSION.md) — named sessions and account switching
+* [`docs/PROJECTS.md`](docs/PROJECTS.md) — Project conversation lifecycle and limits
 * [`docs/endpoints.md`](docs/endpoints.md) — every discovered endpoint with
   methods, request/response schemas and **verification status**
 * [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — module map, transport

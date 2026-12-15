@@ -90,6 +90,7 @@ class _ClientBase:
         user_agent: str = DEFAULT_USER_AGENT,
         headers: Mapping[str, str] | None = None,
         store: SessionStore | None = None,
+        session_name: str | None = None,
         auto_load_session: bool = True,
         transport: Any | None = None,
     ) -> None:
@@ -106,9 +107,12 @@ class _ClientBase:
         self.served_region: str | None = None
         self._current_user: Any = None
         self._reauth_attempted = False
-        self.store: SessionStore | None = store
-        if store is None:
-            self.store = default_store()
+        if store is not None and session_name is not None:
+            raise ValueError("Pass either store or session_name, not both")
+        self.session_name = session_name if session_name is not None else "default"
+        self.store: SessionStore | None = (
+            store if store is not None else default_store(session_name=self.session_name)
+        )
         self._default_headers = {
             "User-Agent": user_agent,
             "Origin": self.base_url,

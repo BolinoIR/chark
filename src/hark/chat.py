@@ -7,6 +7,7 @@ Endpoint map (verified from the official web client - see
 Operation                     Endpoint
 ============================  ==============================================
 List conversations            ``GET  /api/conversations``
+List Projects                  local filter of ``GET /api/conversations``
 Main thread snapshot          ``GET  /api/conversations/main?timezone=...``
 Conversation detail           ``GET  /api/conversations/{id}``
 Live thread statuses          ``GET  /api/conversations/status``
@@ -34,7 +35,7 @@ import logging
 from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
-from .exceptions import HarkError
+from .exceptions import APIError, HarkError
 from .models import Conversation, ConversationStatus, Cursor, HistoryPage, Message, SearchResults
 from .utils import ServiceBase, generate_idempotency_key, local_timezone
 
@@ -84,6 +85,19 @@ class SyncChatService(ServiceBase):
         items = payload if isinstance(payload, list) else (payload or {}).get("conversations", [])
         return [Conversation.from_dict(c) for c in items if isinstance(c, Mapping)]
 
+    def list_projects(self, *, include_archived: bool = True) -> list[Conversation]:
+        """List Projects, optionally excluding archived conversations.
+
+        Projects are represented by conversations, so their IDs can be passed
+        to the existing history, send, archive, read-state, and realtime APIs.
+        """
+        projects = [
+            conversation for conversation in self.list_conversations() if conversation.kind == "project"
+        ]
+        if not include_archived:
+            projects = [project for project in projects if not project.archived]
+        return projects
+
     def get_main_conversation(self, timezone: str | None = None) -> Conversation:
         """The single persistent main thread (with its latest snapshot)."""
         tz = timezone or local_timezone()
@@ -93,8 +107,20 @@ class SyncChatService(ServiceBase):
         raise HarkError(f"Unexpected /conversations/main payload: {payload!r}")
 
     def get_conversation(self, conversation_id: str) -> Conversation:
-        """Fetch one conversation's metadata."""
-        payload = self._request_json("GET", f"/conversations/{conversation_id}")
+        """Fetch metadata, falling back to the collection for Projects.
+
+        The detail route currently returns HTTP 405 for Project IDs even
+        though the conversations collection includes their metadata.
+        """
+        try:
+            payload = self._request_json("GET", f"/conversations/{conversation_id}")
+        except APIError as exc:
+            if exc.status != 405:
+                raise
+            for conversation in self.list_conversations():
+                if conversation.id == conversation_id:
+                    return conversation
+            raise
         return Conversation.from_dict(payload)
 
     def get_conversation_status(self) -> list[ConversationStatus]:
@@ -264,6 +290,17 @@ class AsyncChatService(ServiceBase):
         items = payload if isinstance(payload, list) else (payload or {}).get("conversations", [])
         return [Conversation.from_dict(c) for c in items if isinstance(c, Mapping)]
 
+    async def list_projects(self, *, include_archived: bool = True) -> list[Conversation]:
+        """Async variant: list Projects, optionally excluding archived conversations."""
+        projects = [
+            conversation
+            for conversation in await self.list_conversations()
+            if conversation.kind == "project"
+        ]
+        if not include_archived:
+            projects = [project for project in projects if not project.archived]
+        return projects
+
     async def get_main_conversation(self, timezone: str | None = None) -> Conversation:
         tz = timezone or local_timezone()
         payload = await self._request_json("GET", "/conversations/main", params={"timezone": tz})
@@ -272,7 +309,16 @@ class AsyncChatService(ServiceBase):
         raise HarkError(f"Unexpected /conversations/main payload: {payload!r}")
 
     async def get_conversation(self, conversation_id: str) -> Conversation:
-        payload = await self._request_json("GET", f"/conversations/{conversation_id}")
+        """Async variant; fall back to the collection for Project metadata."""
+        try:
+            payload = await self._request_json("GET", f"/conversations/{conversation_id}")
+        except APIError as exc:
+            if exc.status != 405:
+                raise
+            for conversation in await self.list_conversations():
+                if conversation.id == conversation_id:
+                    return conversation
+            raise
         return Conversation.from_dict(payload)
 
     async def get_conversation_status(self) -> list[ConversationStatus]:

@@ -8,10 +8,12 @@ session cookie is stored - never credentials.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
 import random
+import re
 import sys
 import time
 import uuid
@@ -25,6 +27,7 @@ log = logging.getLogger("hark")
 
 DEFAULT_SESSION_FILE = Path.home() / ".hark" / "session.json"
 KEYRING_SERVICE = "hark-pro-sdk"
+_SESSION_NAME_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
 
 
 # ---------------------------------------------------------------------------
@@ -217,8 +220,10 @@ class KeyringSessionStore:
     backend is available (headless servers, some containers).
     """
 
-    def __init__(self, account: str = "default", fallback_path: str | Path = DEFAULT_SESSION_FILE) -> None:
+    def __init__(self, account: str = "default", fallback_path: str | Path | None = None) -> None:
         self.account = account
+        if fallback_path is None:
+            fallback_path = _session_file_for_account(account)
         self._fallback = FileSessionStore(fallback_path)
         try:
             import keyring  # noqa: F401
@@ -266,16 +271,36 @@ class KeyringSessionStore:
         self._fallback.clear()
 
 
-def default_store(prefer_keyring: bool = True) -> SessionStore:
-    """Pick a sensible default store: keyring when available, else file."""
+def _session_file_for_name(session_name: str) -> Path:
+    """Return a distinct, safe fallback file for a named session profile."""
+    if not _SESSION_NAME_PATTERN.fullmatch(session_name):
+        raise ValueError(
+            "session_name must start with an alphanumeric character and contain only "
+            "letters, numbers, '.', '_' or '-' (max 64 characters)"
+        )
+    return _session_file_for_account(session_name)
+
+
+def _session_file_for_account(account: str) -> Path:
+    """Map any keyring account name to a path-safe distinct fallback file."""
+    if account == "default":
+        return DEFAULT_SESSION_FILE
+    label = re.sub(r"[^A-Za-z0-9._-]+", "_", account).strip("._-") or "account"
+    digest = hashlib.sha256(account.encode("utf-8")).hexdigest()[:10]
+    return DEFAULT_SESSION_FILE.parent / "sessions" / f"{label[:32]}-{digest}.session.json"
+
+
+def default_store(prefer_keyring: bool = True, *, session_name: str = "default") -> SessionStore:
+    """Pick an isolated session store for a profile, using keyring when available."""
+    fallback_path = _session_file_for_name(session_name)
     if prefer_keyring:
         try:
-            store = KeyringSessionStore()
+            store = KeyringSessionStore(account=session_name, fallback_path=fallback_path)
             if store._keyring_ok:
                 return store
         except Exception:  # pragma: no cover - defensive
             pass
-    return FileSessionStore()
+    return FileSessionStore(fallback_path)
 
 
 class ServiceBase:

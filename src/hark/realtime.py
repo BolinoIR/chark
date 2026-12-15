@@ -20,8 +20,10 @@ endpoints** - exactly what the web app falls back to:
 * ``GET /api/conversations/status`` - detects state changes per thread
   (new unread messages, agent awaiting input, tasks finishing).
 * ``GET /api/messages/history?conversationId=..&after=<messageId>`` -
-  fetches only messages newer than the last one seen, using the same
-  cursor protocol as the web client.
+  fetches deltas for legacy response shapes.
+* For the current ``shape="records"`` response, fetches the latest snapshot
+  and diffs message IDs. Live checks found that ``after`` can return an empty
+  records envelope even when the full snapshot already contains newer replies.
 
 No security mechanism is bypassed; this is ordinary authenticated polling
 at a modest, configurable interval (default 5 s, with jitter to be kind to
@@ -42,6 +44,8 @@ Example::
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import logging
 import queue
 import random
@@ -58,7 +62,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 
 log = logging.getLogger("hark.realtime")
 
-#: Push-notification kinds observed in the web client, used as event kinds.
+#: Push-notification kinds observed in the web client plus SDK-generated events.
 EVENT_KINDS = (
     "message_received",
     "question",
@@ -68,6 +72,7 @@ EVENT_KINDS = (
     "home_card",
     "order_action_settled",
     "status_change",
+    "message_updated",
     "error",
 )
 
@@ -77,8 +82,9 @@ class RealtimeEvent:
     """A realtime event emitted by the monitor.
 
     ``kind`` mirrors the web app's notification kinds (see
-    :data:`EVENT_KINDS`); ``messages`` carries any freshly fetched
-    :class:`~hark.models.Message` objects.
+    :data:`EVENT_KINDS`); ``message_updated`` is synthesized by the SDK when
+    a history record with an existing ID changes. ``messages`` carries the
+    newly fetched :class:`~hark.models.Message` objects.
     """
 
     kind: str
@@ -128,6 +134,9 @@ class RealtimeMonitor:
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self._last_seen: dict[str, str | None] = {}
+        self._message_states: dict[str, dict[str, bytes]] = {}
+        self._initialized: set[str] = set()
+        self._record_snapshots: set[str] = set()
         self._last_status: dict[str, Any] = {}
 
     # ------------------------------------------------------------------
@@ -198,24 +207,30 @@ class RealtimeMonitor:
                 self._stop.wait(0.25)
 
     def _poll_conversation(self, conversation_id: str) -> None:
+        initial = conversation_id not in self._initialized
         last = self._last_seen.get(conversation_id)
-        page = self._client.chat.get_history(conversation_id, after=_cursor_for(last))
-        fresh = [m for m in page.messages if m.id and m.id != last]
-        if not last and page.messages:
-            # First fetch: baseline only, but still announce the tail.
+        message_states = self._message_states.setdefault(conversation_id, {})
+        if initial or conversation_id in self._record_snapshots:
+            page = self._client.chat.get_history(conversation_id)
+        else:
+            page = self._client.chat.get_history(conversation_id, after=_cursor_for(last))
+            if page.raw.get("shape") == "records":
+                # The current records response has returned empty `after`
+                # pages while a full snapshot contains newer messages.
+                self._record_snapshots.add(conversation_id)
+                page = self._client.chat.get_history(conversation_id)
+        if page.raw.get("shape") == "records":
+            self._record_snapshots.add(conversation_id)
+        if initial:
+            self._initialized.add(conversation_id)
+            _remember_messages(page.messages, message_states)
             newest = page.newest
             self._last_seen[conversation_id] = newest.id if newest else None
             return
-        if fresh:
-            self._last_seen[conversation_id] = fresh[-1].id
-            for message in fresh:
-                kind = "message_received"
-                raw = message.raw
-                if raw.get("userInputRequest") or raw.get("kind") == "question":
-                    kind = "user_input_required"
-                elif raw.get("kind") == "task_result":
-                    kind = "task_completed"
-                self._emit(RealtimeEvent(kind=kind, conversation_id=conversation_id, messages=[message]))
+        for event in _message_events(page.messages, conversation_id, message_states):
+            if event.messages[0].id:
+                self._last_seen[conversation_id] = event.messages[0].id
+            self._emit(event)
 
     def _poll_status(self) -> None:
         statuses = self._client.chat.get_conversation_status()
@@ -239,14 +254,81 @@ def _cursor_for(message_id: str | None) -> Message | None:
     return Message(id=message_id, raw={})  # type: ignore[call-arg]
 
 
+def _message_signature(message: Message) -> bytes:
+    """Return a compact signature, ignoring timestamps that cause noisy updates."""
+    fields = message.to_dict()
+    fields.pop("created_at", None)
+    fields.pop("updated_at", None)
+    raw = {
+        key: value
+        for key, value in message.raw.items()
+        if key not in {"timestamp", "createdAt", "created_at", "updatedAt", "updated_at"}
+    }
+    return _payload_signature({"fields": fields, "raw": raw})
+
+
+def _payload_signature(payload: Any) -> bytes:
+    """Hash JSON-like state to keep change caches compact."""
+    if isinstance(payload, dict):
+        payload = {
+            key: value
+            for key, value in payload.items()
+            if key not in {"timestamp", "createdAt", "created_at", "updatedAt", "updated_at"}
+        }
+    encoded = json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    )
+    return hashlib.blake2s(encoded.encode("utf-8"), digest_size=16).digest()
+
+
+def _remember_messages(messages: list[Message], states: dict[str, bytes]) -> None:
+    """Seed message signatures without emitting initial-history events."""
+    for message in messages:
+        if message.id:
+            states[message.id] = _message_signature(message)
+
+
+def _message_events(
+    messages: list[Message], conversation_id: str, states: dict[str, bytes]
+) -> Iterator[RealtimeEvent]:
+    """Yield new-message and changed-message events, updating the signature cache."""
+    for message in messages:
+        if not message.id:
+            continue
+        signature = _message_signature(message)
+        previous = states.get(message.id)
+        states[message.id] = signature
+        if previous is None:
+            kind = "message_received"
+            raw = message.raw
+            if raw.get("userInputRequest") or raw.get("kind") == "question":
+                kind = "user_input_required"
+            elif raw.get("kind") == "task_result":
+                kind = "task_completed"
+        elif previous != signature:
+            kind = "message_updated"
+        else:
+            continue
+        yield RealtimeEvent(kind=kind, conversation_id=conversation_id, messages=[message])
+
+
 async def poll_events(
     client: AsyncHarkClient,
     *,
     conversation_id: str,
     interval: float = 5.0,
     baseline_on_start: bool = True,
+    follow_status: bool = False,
 ) -> Any:
     """Async generator yielding :class:`RealtimeEvent` for one conversation.
+
+    Set ``follow_status=True`` to also poll ``/conversations/status`` and emit
+    ``status_change`` events for this conversation. This adds one read-only
+    request per poll interval; the default keeps the lighter history-only
+    behavior.
 
     Example::
 
@@ -255,20 +337,48 @@ async def poll_events(
                 print(event.messages[0].content)
     """
     last_seen: str | None = None
+    message_states: dict[str, bytes] = {}
+    status_states: dict[str, bytes] = {}
+    use_record_snapshots = False
+    if follow_status:
+        for status in await client.chat.get_conversation_status():
+            cid = status.conversation_id or status.raw.get("conversationId")
+            if cid:
+                status_states[str(cid)] = _payload_signature(status.raw)
     if baseline_on_start:
         page = await client.chat.get_history(conversation_id)
+        use_record_snapshots = page.raw.get("shape") == "records"
+        _remember_messages(page.messages, message_states)
         if page.newest and page.newest.id:
             last_seen = page.newest.id
     while True:
-        page = await client.chat.get_history(conversation_id, after=_cursor_for(last_seen))
-        for message in page.messages:
-            if message.id and message.id != last_seen:
-                last_seen = message.id
-                raw = message.raw
-                kind = "message_received"
-                if raw.get("userInputRequest") or raw.get("kind") == "question":
-                    kind = "user_input_required"
-                elif raw.get("kind") == "task_result":
-                    kind = "task_completed"
-                yield RealtimeEvent(kind=kind, conversation_id=conversation_id, messages=[message])
+        if use_record_snapshots:
+            page = await client.chat.get_history(conversation_id)
+        else:
+            page = await client.chat.get_history(conversation_id, after=_cursor_for(last_seen))
+            if page.raw.get("shape") == "records":
+                use_record_snapshots = True
+                if last_seen is not None:
+                    # Hark's current records `after` response can be empty
+                    # despite newer records being present in a full snapshot.
+                    page = await client.chat.get_history(conversation_id)
+        for event in _message_events(page.messages, conversation_id, message_states):
+            if event.messages[0].id:
+                last_seen = event.messages[0].id
+            yield event
+        if follow_status:
+            for status in await client.chat.get_conversation_status():
+                cid = status.conversation_id or status.raw.get("conversationId")
+                if not cid or str(cid) != conversation_id:
+                    continue
+                status_key = str(cid)
+                signature = _payload_signature(status.raw)
+                previous = status_states.get(status_key)
+                status_states[status_key] = signature
+                if previous != signature:
+                    yield RealtimeEvent(
+                        kind="status_change",
+                        conversation_id=status_key,
+                        payload=status.raw,
+                    )
         await asyncio.sleep(interval * random.uniform(0.8, 1.2))

@@ -36,7 +36,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from .exceptions import CaptchaRequiredError, HarkError
-from .models import SessionInfo, User
+from .models import AccountSwitcher, SessionInfo, User
 from .utils import ServiceBase, StoredSession, mask_secret
 
 log = logging.getLogger("hark.auth")
@@ -108,7 +108,13 @@ class AuthServiceMixin:
         if user is not None:
             account = getattr(user, "email", None)
         return StoredSession(
-            cookies={name: value for name, value in self._http.cookies.items()},
+            # Cookies.items() calls get(name), which raises CookieConflict
+            # when the response jar contains same-name cookies with different
+            # domain scopes (for example, a host-only rotated auth cookie).
+            # Iterating the underlying jar preserves all distinct names and
+            # deterministically lets the later jar entry win that limitation
+            # of the name->value StoredSession format.
+            cookies={cookie.name: cookie.value for cookie in self._http.cookies.jar},
             saved_at=__import__("time").time(),
             account=account,
             region=self._client.served_region,
@@ -275,6 +281,32 @@ class SyncAuthService(AuthServiceMixin, ServiceBase):
             return [SessionInfo.from_dict(s) for s in payload if isinstance(s, Mapping)]
         return []
 
+    def list_accounts(self) -> AccountSwitcher:
+        """List accounts available to the signed-in user.
+
+        Uses Better Auth's ``GET /api/auth/accounts`` account-switcher route.
+        This is distinct from device sessions returned by
+        :meth:`list_auth_sessions`.
+        """
+        payload = self._request_json("GET", "/auth/accounts")
+        if not isinstance(payload, Mapping):
+            raise HarkError(f"Unexpected account-switcher response: {payload!r}")
+        return AccountSwitcher.from_dict(payload)
+
+    def switch_account(self, account_id: str) -> Any:
+        """Switch this client to an account listed by :meth:`list_accounts`.
+
+        Hark may rotate the session cookie as part of this operation. The SDK
+        saves the resulting cookie jar to this client's session store; call
+        :meth:`hark.client.HarkClient.get_current_user` to refresh the user.
+        """
+        if not isinstance(account_id, str) or not account_id.strip():
+            raise ValueError("account_id must be a non-empty string")
+        payload = self._request_json("POST", "/auth/accounts/enter", json={"accountId": account_id})
+        self._client._current_user = None
+        self._client.save_session()
+        return payload
+
     def raw_auth_call(self, method: str, path: str, *, json: Any = None, **kwargs: Any) -> Any:
         """Escape hatch to any Better Auth route (``path`` without ``/api/auth``).
 
@@ -394,6 +426,24 @@ class AsyncAuthService(AuthServiceMixin, ServiceBase):
         if isinstance(payload, list):
             return [SessionInfo.from_dict(s) for s in payload if isinstance(s, Mapping)]
         return []
+
+    async def list_accounts(self) -> AccountSwitcher:
+        """Async variant: list accounts available to the signed-in user."""
+        payload = await self._request_json("GET", "/auth/accounts")
+        if not isinstance(payload, Mapping):
+            raise HarkError(f"Unexpected account-switcher response: {payload!r}")
+        return AccountSwitcher.from_dict(payload)
+
+    async def switch_account(self, account_id: str) -> Any:
+        """Switch this async client to an account and persist the resulting session."""
+        if not isinstance(account_id, str) or not account_id.strip():
+            raise ValueError("account_id must be a non-empty string")
+        payload = await self._request_json(
+            "POST", "/auth/accounts/enter", json={"accountId": account_id}
+        )
+        self._client._current_user = None
+        self._client.save_session()
+        return payload
 
     async def raw_auth_call(self, method: str, path: str, *, json: Any = None, **kwargs: Any) -> Any:
         return await self._request_json(method.upper(), f"/auth/{path.lstrip('/')}", json=json, **kwargs)

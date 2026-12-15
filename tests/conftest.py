@@ -39,6 +39,7 @@ SESSION = {
 CONVERSATIONS = [
     {"id": "conv_main", "title": "Main", "kind": "main", "archived": False},
     {"id": "conv_proj_1", "title": "Trip planning", "kind": "project", "archived": False},
+    {"id": "conv_proj_archived", "title": "Past project", "kind": "project", "archived": True},
 ]
 
 MESSAGES: list[dict[str, Any]] = [
@@ -59,6 +60,36 @@ HISTORY_SNAPSHOT = {
     "seq": 42,
 }
 
+CONNECTORS_RESPONSE = {
+    "connectors": [
+        {
+            "id": "github",
+            "displayName": "GitHub",
+            "connected": True,
+            "configured": True,
+            "needsReconnect": False,
+            "accounts": [{"id": "account_1", "label": "primary", "usable": True}],
+        },
+        {
+            "id": "slack",
+            "displayName": "Slack",
+            "connected": False,
+            "configured": True,
+            "needsReconnect": False,
+            "accounts": [],
+        },
+    ]
+}
+
+CUSTOM_CONNECTORS_RESPONSE = {
+    "connectors": [{"service": "custom", "host": "example.test", "secretId": "secret_1"}]
+}
+
+MANAGED_CREDENTIALS_RESPONSE = {
+    "accounts": [{"id": "login_1", "domain": "github.com", "status": "connected"}],
+    "logins": [{"domain": "google.com", "status": "not_signed_in"}],
+}
+
 
 def build_transport(state: dict[str, Any]) -> httpx.MockTransport:
     """A small stateful fake of the Hark API."""
@@ -76,6 +107,35 @@ def build_transport(state: dict[str, Any]) -> httpx.MockTransport:
                 return httpx.Response(200, json={"session": SESSION, "user": USER},
                                       headers={"x-hark-served-region": "us"})
             return httpx.Response(200, json=None)
+
+        if path == "/api/auth/accounts" and request.method == "GET":
+            if not authed_cookie:
+                return httpx.Response(401, json={"message": "Unauthorized"})
+            return httpx.Response(200, json={
+                "accounts": [
+                    {"id": "account_primary", "organization": {"name": "Primary"}},
+                    {"id": "account_work", "organization": {"name": "Work"}},
+                ],
+                "activeAccountId": "account_primary",
+                "lastAccountId": "account_primary",
+                "signedInAccountId": "account_primary",
+                "behindSignIn": False,
+            })
+
+        if path == "/api/auth/accounts/enter" and request.method == "POST":
+            if not authed_cookie:
+                return httpx.Response(401, json={"message": "Unauthorized"})
+            body = json.loads(request.content or b"{}")
+            if body.get("accountId") not in {"account_primary", "account_work"}:
+                return httpx.Response(404, json={"message": "Unknown account"})
+            state["switched_account_id"] = body["accountId"]
+            return httpx.Response(
+                200,
+                json={"success": True, "accountId": body["accountId"]},
+                # Host-only cookie can coexist with the imported .hark.com
+                # cookie; session export must tolerate that jar shape.
+                headers={"set-cookie": f"{SESSION_COOKIE_NAME}=switched; Path=/; HttpOnly"},
+            )
 
         if path == "/api/auth/account-discovery" and request.method == "POST":
             body = json.loads(request.content or b"{}")
@@ -121,6 +181,9 @@ def build_transport(state: dict[str, Any]) -> httpx.MockTransport:
 
         if path == "/api/conversations" and request.method == "GET":
             return httpx.Response(200, json={"conversations": CONVERSATIONS})
+
+        if path == "/api/conversations/conv_proj_1" and request.method == "GET":
+            return httpx.Response(405, json={"message": "Method Not Allowed"})
 
         if path == "/api/conversations/main":
             tz = request.url.params.get("timezone")
@@ -191,8 +254,38 @@ def build_transport(state: dict[str, Any]) -> httpx.MockTransport:
             state["revoked"] = True
             return httpx.Response(200, json={"success": True})
 
+        if path == "/api/connectors" and request.method == "GET":
+            return httpx.Response(200, json=CONNECTORS_RESPONSE)
+
+        if path == "/api/connectors/custom" and request.method == "GET":
+            return httpx.Response(200, json=CUSTOM_CONNECTORS_RESPONSE)
+
+        if path == "/api/managed-credentials" and request.method == "GET":
+            return httpx.Response(200, json=MANAGED_CREDENTIALS_RESPONSE)
+
         if path == "/api/billing/summary":
-            return httpx.Response(200, json={"plan": "pro", "usagePercent": 41})
+            return httpx.Response(200, json={
+                "plan": "pro",
+                "usagePercent": 41,
+                "meters": {
+                    "harkTokens": {
+                        "dailyLimit": 1000,
+                        "dailyUsed": 30,
+                        "dailyResetsAt": "daily-reset",
+                        "poolLimit": 5000,
+                        "poolUsed": 950,
+                        "poolResetsAt": "monthly-reset",
+                    },
+                    "perFeature": [{
+                        "feature": "voice",
+                        "meter": "count",
+                        "period": "daily",
+                        "countLimit": 3,
+                        "countUsed": 1,
+                        "resetsAt": "daily-reset",
+                    }],
+                },
+            })
 
         # ---------------- reliability drills ----------------
         if path == "/api/billing/options":

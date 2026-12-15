@@ -1,6 +1,9 @@
 """Tests for models: lenient parsing, camelCase mapping, pagination shapes."""
 
 from hark.models import (
+    BillingSummary,
+    ConnectionInventory,
+    Connector,
     Conversation,
     Cursor,
     HistoryPage,
@@ -24,6 +27,45 @@ def test_user_from_dict():
     assert user.raw["brandNewField"] == {"nested": True}
 
 
+def test_connector_and_connection_inventory_models_are_public_and_lenient():
+    connector = Connector.from_dict({
+        "id": "github",
+        "displayName": "GitHub",
+        "connected": True,
+        "accounts": [{"label": "primary", "futureAccountField": True}],
+        "futureField": "kept",
+    })
+    inventory = ConnectionInventory(connectors=[connector], raw={"future": True})
+
+    assert connector.display_name == "GitHub"
+    assert connector.accounts[0]["futureAccountField"] is True
+    assert connector.raw["futureField"] == "kept"
+    assert inventory.connectors[0] is connector
+    assert inventory.raw["future"] is True
+
+
+def test_billing_summary_remaining_usage_handles_missing_and_over_limit_values():
+    summary = BillingSummary.from_dict({
+        "meters": {
+            "harkTokens": {
+                "dailyUsed": 125,
+                "dailyLimit": 100,
+                "dailyResetsAt": "reset",
+                "poolUsed": 12,
+                "poolLimit": None,
+            },
+        },
+    })
+
+    usage = summary.remaining_usage["hark_tokens"]
+    assert usage["daily"]["remaining"] == 0
+    assert usage["daily"]["used_percent"] == 100
+    assert usage["daily"]["remaining_percent"] == 0
+    assert usage["daily"]["resets_at"] == "reset"
+    assert usage["monthly"]["remaining"] is None
+    assert usage["monthly"]["used_percent"] is None
+
+
 def test_message_parses_tool_calls_and_content():
     msg = Message.from_dict({
         "id": "m1", "dispatchId": "d1", "text": "hello",
@@ -33,6 +75,29 @@ def test_message_parses_tool_calls_and_content():
     assert len(msg.tool_calls) == 1
     assert msg.tool_calls[0].tool_name == "reserve"
     assert msg.content == "hello"
+
+
+def test_message_parses_live_job_state_and_normalizes_null_tool_calls():
+    msg = Message.from_dict({
+        "id": "m1",
+        "role": "assistant",
+        "content": None,
+        "jobStatus": "completed",
+        "isStreaming": False,
+        "narration": {"line": "Checking recent project changes"},
+        "answersPerson": True,
+        "triggeredByMessageId": "user-1",
+        "answersMessageIds": ["user-1"],
+        "toolCalls": None,
+    })
+
+    assert msg.job_status == "completed"
+    assert msg.is_streaming is False
+    assert msg.narration == {"line": "Checking recent project changes"}
+    assert msg.answers_person is True
+    assert msg.triggered_by_message_id == "user-1"
+    assert msg.answers_message_ids == ["user-1"]
+    assert msg.tool_calls == []
 
 
 def test_message_content_falls_back():
