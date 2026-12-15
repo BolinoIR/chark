@@ -1,4 +1,4 @@
-# Chark Pro SDK
+# Chark SDK
 
 An independent Python SDK for Hark Pro's publicly reachable, authenticated web
 API. It provides synchronous and asynchronous clients for authentication,

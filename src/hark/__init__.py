@@ -78,7 +78,7 @@ from .models import (
 from .settings import AsyncSettingsService, SyncSettingsService
 from .utils import FileSessionStore, KeyringSessionStore, SessionStore, StoredSession, setup_logging
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = [
     "LEGACY_SESSION_COOKIE_NAME",

@@ -52,7 +52,7 @@ From source:
 
 ```bash
 git clone https://github.com/BolinoIR/chark
-cd hark
+cd chark
 pip install -e ".[dev]"
 ```
 
@@ -292,6 +292,7 @@ interface.
   methods, request/response schemas and **verification status**
 * [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — module map, transport
   pipeline, how to add endpoints
+* [`CHANGELOG.md`](CHANGELOG.md) — release notes
 * [`examples/`](examples/) — quickstart, session import, realtime monitor,
   async
 
@@ -299,7 +300,7 @@ interface.
 
 ```bash
 pip install -e ".[dev]"
-pytest                # 60+ tests against a mock of the real API surface
+pytest                # tests against a mock of the Hark web API surface
 ruff check src tests  # lint
 mypy src              # type-check
 ```
