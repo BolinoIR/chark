@@ -3,7 +3,8 @@
 ## Project
 
 This repository is an independent, user-operated Python SDK for Hark Pro's
-publicly reachable, authenticated web API. It is intended for user-initiated
+first-party, publicly reachable, authenticated web-app API. It uses Hark's
+normal sign-in/session authentication and is intended for user-initiated
 actions on accounts the user is authorized to access, not for account sharing,
 unattended bots, or evading usage limits. Python 3.10+ is supported. Runtime
 dependencies are intentionally small (`httpx`; `typing_extensions` on Python
@@ -26,8 +27,8 @@ dependencies are intentionally small (`httpx`; `typing_extensions` on Python
 
 1. Read the existing service/model/tests before changing behavior. Reuse the
    shared request pipeline; do not make a parallel HTTP client in a service.
-2. The Hark web API is publicly reachable but undocumented as a third-party
-   developer API, and can change. Distinguish live-verified routes,
+2. The Hark web-app API is first-party and publicly reachable, but undocumented
+   as a third-party developer API, and can change. Distinguish live-verified routes,
    bundle-verified routes, and inference in code/docs. Do not invent routes,
    payload fields, or successful outcomes to fill a feature gap.
 3. Use only a user's normal authenticated session. Never bypass CAPTCHA,

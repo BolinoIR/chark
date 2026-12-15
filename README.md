@@ -8,14 +8,18 @@
 An independent Python client library for **Hark Pro**, the personal AI
 assistant at [hark.com](https://hark.com) / [app.hark.com](https://app.hark.com).
 
-Chark sends requests to Hark's internet-reachable web API at `app.hark.com`,
-the same-origin API used by Hark's web client. Most routes require a valid
-authenticated Hark account. Chark is intended as a user-operated client: the
-account holder signs in and initiates the actions. It is not presented as an
-unattended bot, scraper, or bulk-automation tool. Here, *publicly reachable*
-describes network accessibility; it does **not** mean Hark publishes or
-supports these routes as a third-party developer API. Chark is not affiliated
-with or endorsed by Hark.
+Chark is an independent, user-operated client for Hark Pro. It calls Hark's
+first-party web-app endpoints at `app.hark.com`—the same-origin `/api` routes
+used by Hark's own web client—and uses Hark's normal sign-in/session
+authentication. It does not bypass or replace Hark's authentication system.
+
+The account holder chooses and initiates client operations; Chark is not a
+hosted Hark service or an autonomous agent. It is still a Python SDK making
+programmatic HTTP requests, so Hark may classify a particular use under its
+rules for scripts or automated access. Here, *publicly reachable* describes
+network accessibility; it does **not** mean Hark publishes or supports these
+routes as a third-party developer API. Chark is not affiliated with or
+endorsed by Hark.
 
 The API behavior documented here was observed in the web client and checked
 against live responses (December 2026). See
@@ -257,7 +261,8 @@ Chark is intended to act through the Hark account and credentials supplied by
 the account holder, with the account holder initiating each operation. It does
 not bypass authentication, CAPTCHA, rate limits, or other access controls, and
 it surfaces those controls to the caller. The intended user-directed use is
-distinct from unattended bots, scraping, or bulk automation.
+distinct from unattended bots, scraping, or bulk automation, but does not
+determine how Hark classifies a particular programmatic use.
 
 Chark is not for sharing Hark accounts or session tokens, or for using multiple
 accounts to bypass usage limits, plan restrictions, or other Hark controls.

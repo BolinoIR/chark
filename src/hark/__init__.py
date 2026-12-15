@@ -1,11 +1,12 @@
 """Independent Python SDK for Hark Pro (https://hark.com).
 
-A clean, typed, user-operated client for interacting with Hark Pro's publicly
-reachable web API at app.hark.com using an authenticated account. It is
-intended for user-initiated account actions, not unattended bots, scraping, or
-bulk automation. The project is independent and is not affiliated with or
-endorsed by Hark. Public reachability does not imply official developer-API
-support; see the project documentation and Hark's current Terms of Service.
+A clean, typed, user-operated client for Hark Pro. It calls Hark's first-party
+web-app endpoints at app.hark.com using Hark's normal sign-in/session
+authentication; it does not bypass or replace that authentication. The account
+holder initiates its operations, but this remains a Python SDK making
+programmatic HTTP requests. It is independent and is not affiliated with or
+endorsed by Hark, and the endpoints are not an official third-party developer
+API. See the project documentation and Hark's current Terms of Service.
 
 Quickstart::
 

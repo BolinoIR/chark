@@ -1,17 +1,21 @@
 # Chark SDK
 
-An independent Python SDK for Hark Pro's publicly reachable, authenticated web
-API. It provides synchronous and asynchronous clients for authentication,
-chat and Projects, realtime polling, connections, and usage information.
+An independent, user-operated Python SDK for Hark Pro. Chark calls Hark's
+first-party web-app endpoints at `app.hark.com`—the same-origin `/api` routes
+used by Hark's own web client—and uses Hark's normal sign-in/session
+authentication. It provides synchronous and asynchronous clients for chat and
+Projects, realtime polling, connections, and usage information.
 
 ```{note}
 This project is not affiliated with or endorsed by Hark. It calls the same
-internet-reachable web API endpoints used by Hark's web client; most require
-authentication, and their behavior may change without notice. Chark is
-intended as a user-operated client for user-initiated account actions, not as
-an unattended bot, scraper, or bulk-automation tool. Public reachability does
-not make these endpoints an officially supported developer API. Chark does
-not bypass authentication, CAPTCHA, rate limits, or other access controls.
+internet-reachable first-party web-app endpoints; most require authentication,
+and their behavior may change without notice. Chark does not bypass or replace
+Hark's authentication system, CAPTCHA, rate limits, or other access controls.
+The account holder initiates its operations; it is not a hosted Hark service
+or an autonomous agent. It remains a Python SDK making programmatic HTTP
+requests, so Hark may classify a particular use under its rules for scripts
+or automated access. Public reachability does not make these routes an
+officially supported third-party developer API.
 
 Chark is not for account or session-token sharing, or for using multiple
 accounts to bypass usage limits or plan restrictions; multi-session support is
