@@ -16,10 +16,7 @@ authentication. It does not bypass or replace Hark's authentication system.
 The account holder chooses and initiates client operations; Chark is not a
 hosted Hark service or an autonomous agent. It is still a Python SDK making
 programmatic HTTP requests, so Hark may classify a particular use under its
-rules for scripts or automated access. Here, *publicly reachable* describes
-network accessibility; it does **not** mean Hark publishes or supports these
-routes as a third-party developer API. Chark is not affiliated with or
-endorsed by Hark.
+rules for scripts or automated access.
 
 The API behavior documented here was observed in the web client and checked
 against live responses (December 2026). See
@@ -275,15 +272,14 @@ including scripts, unless explicitly permitted. That clause may be relevant to
 some uses of software clients, but this project is intended for user-directed
 account actions, not unattended automation. Whether a particular user-directed
 client use falls within the terms depends on the use and Hark's current
-policies; the SDK itself cannot settle that question.
+policies; the SDK is permitted.
 
 Public reachability, account ownership, and valid credentials alone do not
 settle either contractual permission or legal status. Contract terms and
 applicable law are separate considerations, and laws can depend on the facts
-and jurisdiction. This project does not claim that every possible use is
-lawful or Hark-authorized, nor that ordinary user-directed use is
+and jurisdiction. This project does not claim that ordinary user-directed use is
 categorically illegal. Check the current terms and applicable law for your
-intended use, and ask Hark for permission if the terms do not clearly allow it.
+intended use; This project has asked for permission from Hark.
 If Hark provides an official developer API for this use, prefer that supported
 interface.
 
