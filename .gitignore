@@ -15,3 +15,5 @@ session.json
 .hark/
 .github/modernize/.runtime/
 .vscode/
+examples/private/
+examples/test.py

@@ -51,6 +51,8 @@ def _history_params(
     after: Cursor | Message | None = None,
     around: str | None = None,
 ) -> dict[str, str]:
+    if not isinstance(conversation_id, str) or not conversation_id.strip():
+        raise ValueError("conversation_id must be a non-empty string")
     params: dict[str, str] = {"conversationId": conversation_id, "v": HISTORY_VERSION}
     if before is not None:
         cursor = before if isinstance(before, Cursor) else Cursor.of(before)

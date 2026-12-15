@@ -161,6 +161,17 @@ class Conversation(HarkModel):
 
     _datetime_fields_ = ("created_at", "updated_at")
 
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> Conversation:
+        conversation = super().from_dict(data)
+        if not conversation.id:
+            for key in ("conversationId", "threadId"):
+                candidate = data.get(key)
+                if isinstance(candidate, str) and candidate:
+                    conversation.id = candidate
+                    break
+        return conversation
+
 
 @dataclass
 class ConversationStatus(HarkModel):

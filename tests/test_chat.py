@@ -67,6 +67,11 @@ def test_get_history_snapshot(client):
     assert page.seq == 42
 
 
+def test_get_history_rejects_empty_conversation_id(client):
+    with pytest.raises(ValueError, match="conversation_id must be a non-empty string"):
+        client.chat.get_history("")
+
+
 def test_get_history_after_cursor(client):
     page = client.chat.get_history("conv_main", after=None)
     anchor = page.newest

@@ -19,7 +19,15 @@ async def main() -> None:
         print(f"Signed in as {me.name}")
 
         # Send and poll concurrently.
-        main_id = (await client.chat.get_main_conversation()).id
+        main_conversation = await client.chat.get_main_conversation()
+        main_id = (
+            main_conversation.id
+            or main_conversation.raw.get("conversationId")
+            or main_conversation.raw.get("threadId")
+        )
+        if not main_id:
+            raise RuntimeError("The main conversation response did not include a conversation ID.")
+        main_id = str(main_id)
 
         async def sender() -> None:
             await asyncio.sleep(0.5)

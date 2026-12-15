@@ -119,6 +119,9 @@ def test_search_results_accepts_multiple_keys():
 def test_conversation_and_session_models():
     conv = Conversation.from_dict({"id": "c1", "title": "Main", "kind": "main"})
     assert conv.title == "Main"
+    assert conv.id == "c1"
+    assert Conversation.from_dict({"conversationId": "c2"}).id == "c2"
+    assert Conversation.from_dict({"threadId": "c3"}).id == "c3"
     session = SessionInfo.from_dict({"id": "s1", "userId": "u1", "expiresAt": 1799999999999})
     assert session.expires_at is not None
     assert session.user_id == "u1"
