@@ -1,4 +1,4 @@
-"""Sphinx configuration for the Hark Pro SDK documentation."""
+"""Sphinx configuration for the Chark Pro SDK documentation."""
 
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import hark
 
-project = "Hark Pro SDK"
-author = "Hark Pro SDK contributors"
+project = "Chark Pro SDK"
+author = "Chark Pro SDK contributors"
 release = hark.__version__
 version = release
 

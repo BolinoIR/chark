@@ -37,7 +37,7 @@ src/hark/
    and `Async…` class; the clients share `_ClientBase` for configuration,
    URL building, error mapping and persistence, so behavior cannot drift
    between the two flavors.
-3. **Lenient models.** Hark's API is private and versionless. Models map
+3. **Lenient models.** Hark's web API is undocumented and versionless. Models map
    known fields and keep the full document on `.raw`. History parsing accepts
    legacy list snapshots and the current `shape="records"` envelope.
 4. **Honest capability boundaries.** Anything the web client cannot do

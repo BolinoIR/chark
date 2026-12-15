@@ -1,13 +1,34 @@
-# Hark Pro SDK
+# Chark Pro SDK
 
-An unofficial Python SDK for interacting with your own authenticated Hark Pro
-account. It provides synchronous and asynchronous clients for authentication,
+An independent Python SDK for Hark Pro's publicly reachable, authenticated web
+API. It provides synchronous and asynchronous clients for authentication,
 chat and Projects, realtime polling, connections, and usage information.
 
 ```{note}
-This project is not affiliated with Hark. It uses the same private API as the
-web client; that API may change without notice. The SDK does not bypass
-authentication, CAPTCHA, rate limits, or other security controls.
+This project is not affiliated with or endorsed by Hark. It calls the same
+internet-reachable web API endpoints used by Hark's web client; most require
+authentication, and their behavior may change without notice. Chark is
+intended as a user-operated client for user-initiated account actions, not as
+an unattended bot, scraper, or bulk-automation tool. Public reachability does
+not make these endpoints an officially supported developer API. Chark does
+not bypass authentication, CAPTCHA, rate limits, or other access controls.
+
+Chark is not for account or session-token sharing, or for using multiple
+accounts to bypass usage limits or plan restrictions; multi-session support is
+for one user managing accounts they are authorized to access.
+
+As checked on December 15, 2026, Hark's [Terms of Service](https://hark.com/terms)
+(last updated December 1, 2026) restrict access through automated measures,
+including scripts, unless explicitly permitted. Chark is intended for
+user-directed account actions, not unattended automation; whether a particular
+software-client use falls within the terms depends on its details and Hark's
+current policies.
+
+Public reachability, account ownership, and valid credentials alone do not
+settle contractual permission or legal status. Contract terms and applicable
+law are separate considerations, and laws can depend on the facts and
+jurisdiction. Check the current terms and applicable law for your intended
+use, and ask Hark if the terms do not clearly allow it.
 ```
 
 ## Install

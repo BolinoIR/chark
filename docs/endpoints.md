@@ -1,8 +1,14 @@
-# Hark Pro API — reverse-engineered endpoint reference
+# Hark Pro Web API — observed endpoint reference
 
-Base URL: **`https://app.hark.com`** — the API is same-origin with the web
-app, under the **`/api`** prefix. Auth lives under **`/api/auth`** and is
-powered by **Better Auth**. Voice dictation uses a WebSocket at
+Base URL: **`https://app.hark.com`** — these internet-reachable HTTP endpoints
+are same-origin with the web app, under the **`/api`** prefix. Most routes
+require an authenticated Hark account. This is an observed endpoint reference,
+not an official Hark developer API specification. Chark is intended as a
+user-operated client for user-initiated actions, not unattended automation.
+This reference does not determine whether a particular use is permitted under
+Hark's current terms. See the [project scope and terms note](index.md).
+Auth lives under **`/api/auth`** and is powered by **Better Auth**. Voice
+dictation uses a WebSocket at
 `wss://app.hark.com/api/dictation/stream` (out of scope for this SDK).
 
 ## Verification legend

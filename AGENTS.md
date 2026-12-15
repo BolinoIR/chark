@@ -2,10 +2,12 @@
 
 ## Project
 
-This repository is an unofficial Python SDK for an authenticated user's own
-Hark account. Python 3.10+ is supported. Runtime dependencies are intentionally
-small (`httpx`; `typing_extensions` on Python 3.10). Sync and async clients are
-first-class API twins.
+This repository is an independent, user-operated Python SDK for Hark Pro's
+publicly reachable, authenticated web API. It is intended for user-initiated
+actions on accounts the user is authorized to access, not for account sharing,
+unattended bots, or evading usage limits. Python 3.10+ is supported. Runtime
+dependencies are intentionally small (`httpx`; `typing_extensions` on Python
+3.10). Sync and async clients are first-class API twins.
 
 ## Where to work
 
@@ -24,12 +26,15 @@ first-class API twins.
 
 1. Read the existing service/model/tests before changing behavior. Reuse the
    shared request pipeline; do not make a parallel HTTP client in a service.
-2. The Hark API is private and can change. Distinguish live-verified routes,
+2. The Hark web API is publicly reachable but undocumented as a third-party
+   developer API, and can change. Distinguish live-verified routes,
    bundle-verified routes, and inference in code/docs. Do not invent routes,
    payload fields, or successful outcomes to fill a feature gap.
 3. Use only a user's normal authenticated session. Never bypass CAPTCHA,
-   rate limits, or other controls. Never commit tokens, cookies, account data,
-   or live response fixtures. Do not print credentials in tests or examples.
+   usage limits, or other controls. Do not use the project for account sharing
+   or for evading plan/usage restrictions. Never commit tokens, cookies,
+   account data, or live response fixtures. Do not print credentials in tests
+   or examples.
 4. Live checks should be read-only unless the user explicitly authorizes a
    specific action. Prefer mock tests for writes; a message send is a real
    account-side action.
@@ -45,6 +50,10 @@ first-class API twins.
 * Keep sync/async behavior aligned and update tests for both when practical.
 * Preserve public API compatibility. Document unavoidable breaking changes.
 * Update README and relevant docs/examples whenever public behavior changes.
+* Do not make blanket claims that all uses are legal or Hark-authorized.
+  Current Hark terms restrict automated access unless explicitly permitted;
+  distinguish the intended user-operated client use from unattended
+  automation, and point readers to current terms for their intended use.
 * Do not delete tests to conceal a failure. Add a regression test for fixes.
 * Before finishing, run:
 

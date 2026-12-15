@@ -1,11 +1,10 @@
-"""Exception hierarchy for the unofficial Hark Pro SDK.
+"""Exception hierarchy for the independent Hark Pro SDK.
 
 Every error raised by this library derives from :class:`HarkError`, so
 callers can catch the whole family with a single ``except HarkError``.
 
-The HTTP status codes and machine-readable ``code`` values mirror what the
-Hark Pro web API actually returns (reverse-engineered from the official web
-client, see ``docs/endpoints.md``).
+The HTTP status codes and machine-readable ``code`` values mirror observed
+responses from Hark Pro's web API (see ``docs/endpoints.md``).
 """
 
 from __future__ import annotations

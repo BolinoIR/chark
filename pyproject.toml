@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "chark"
 version = "0.1.0"
-description = "Unofficial, community Python SDK for Hark Pro (hark.com) - authenticated access to your own account only."
+description = "Independent user-operated Python SDK for Hark Pro's authenticated, publicly reachable web API."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

@@ -1,23 +1,26 @@
-# Chark SDK (unofficial)
+# Chark SDK
 
 [![PyPI version](https://img.shields.io/pypi/v/chark)](https://pypi.org/project/chark/)
 [![Python versions](https://img.shields.io/pypi/pyversions/chark)](https://pypi.org/project/chark/)
 [![Documentation](https://img.shields.io/badge/docs-Furo-blue)](https://chark.protobuf.lol/)
 [![License](https://img.shields.io/github/license/BolinoIR/chark)](LICENSE)
 
-An unofficial, community Python client library for **Hark Pro** — the personal
-AI assistant at [hark.com](https://hark.com) / [app.hark.com](https://app.hark.com).
+An independent Python client library for **Hark Pro**, the personal AI
+assistant at [hark.com](https://hark.com) / [app.hark.com](https://app.hark.com).
 
-> **Not affiliated with Hark.** This SDK wraps the same private REST API the
-> official web client uses, for **authenticated access to your own account
-> only**. It intentionally implements no mechanism to bypass authentication,
-> captchas, rate limits or any other security measure — see
-> [Scope & ethics](#scope--ethics).
+Chark sends requests to Hark's internet-reachable web API at `app.hark.com`,
+the same-origin API used by Hark's web client. Most routes require a valid
+authenticated Hark account. Chark is intended as a user-operated client: the
+account holder signs in and initiates the actions. It is not presented as an
+unattended bot, scraper, or bulk-automation tool. Here, *publicly reachable*
+describes network accessibility; it does **not** mean Hark publishes or
+supports these routes as a third-party developer API. Chark is not affiliated
+with or endorsed by Hark.
 
-The API surface was reverse-engineered from the official web client's
-JavaScript bundles and verified against the live servers (December 2026).
-Every endpoint, header and auth flow in this SDK is documented with its
-verification status in [`docs/endpoints.md`](docs/endpoints.md).
+The API behavior documented here was observed in the web client and checked
+against live responses (December 2026). See
+[`docs/endpoints.md`](docs/endpoints.md) for endpoint details and verification
+status.
 
 ---
 
@@ -243,21 +246,41 @@ setup_logging(logging.DEBUG)
 client = HarkClient(max_retries=5, backoff_base=0.25, region="us")
 ```
 
-## Scope & ethics
+## API status and terms of use
 
-This SDK is a convenience wrapper for **your own authenticated account**:
+Chark uses Hark Pro's publicly reachable, authenticated web API—the HTTP
+endpoints served by `app.hark.com` and used by Hark's own web client. The
+endpoints are internet-reachable, but they are not an officially documented or
+supported third-party developer API. Their behavior can change without notice.
 
-* ✅ same endpoints, headers and auth flows the official web client uses
-* ✅ respects captchas (surfaces `CaptchaRequiredError`, accepts a token you
-  mint in your own browser), rate limits (`Retry-After` honored) and session
-  rules
-* ❌ no scraping of other users' data, no auth bypass, no automation that
-  defeats Hark's security mechanisms
-* ⚠️ Hark's private API can change at any time without notice; this is an
-  unofficial project and Hark's Terms of Service apply to your usage. Check
-  them before automating.
+Chark is intended to act through the Hark account and credentials supplied by
+the account holder, with the account holder initiating each operation. It does
+not bypass authentication, CAPTCHA, rate limits, or other access controls, and
+it surfaces those controls to the caller. The intended user-directed use is
+distinct from unattended bots, scraping, or bulk automation.
 
-If Hark ships an official public API, prefer it.
+Chark is not for sharing Hark accounts or session tokens, or for using multiple
+accounts to bypass usage limits, plan restrictions, or other Hark controls.
+Multi-session support is for one user managing separate accounts they are
+authorized to access.
+
+As checked on December 15, 2026, Hark's [Terms of Service](https://hark.com/terms)
+(last updated December 1, 2026) restrict access through automated measures,
+including scripts, unless explicitly permitted. That clause may be relevant to
+some uses of software clients, but this project is intended for user-directed
+account actions, not unattended automation. Whether a particular user-directed
+client use falls within the terms depends on the use and Hark's current
+policies; the SDK itself cannot settle that question.
+
+Public reachability, account ownership, and valid credentials alone do not
+settle either contractual permission or legal status. Contract terms and
+applicable law are separate considerations, and laws can depend on the facts
+and jurisdiction. This project does not claim that every possible use is
+lawful or Hark-authorized, nor that ordinary user-directed use is
+categorically illegal. Check the current terms and applicable law for your
+intended use, and ask Hark for permission if the terms do not clearly allow it.
+If Hark provides an official developer API for this use, prefer that supported
+interface.
 
 ## Documentation
 

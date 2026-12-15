@@ -2,6 +2,12 @@
 
 The SDK supports two related but distinct workflows:
 
+> Multi-session support is a local convenience for one user managing Hark
+> accounts they are authorized to access. It is not for sharing accounts or
+> session tokens with other people, or for using multiple accounts to bypass
+> usage limits, plan restrictions, or other Hark controls. Keep each account's
+> credentials private and follow Hark's current Terms of Service.
+
 1. **Named session profiles** keep independent cookie jars for multiple
    Hark accounts. Create one client per profile; the clients can be active at
    the same time.

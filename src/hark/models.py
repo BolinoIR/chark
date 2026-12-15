@@ -3,7 +3,7 @@
 Design notes
 ------------
 * **Zero third-party dependencies** - plain :mod:`dataclasses`.
-* **Lenient parsing**: Hark's API is private and evolves with the web client.
+* **Lenient parsing**: Hark's web API is undocumented and evolves with the web client.
   ``from_dict`` picks the fields it knows and never fails on unknown ones.
   The untouched source document is always available on ``.raw`` so callers
   can reach new fields without waiting for an SDK update.

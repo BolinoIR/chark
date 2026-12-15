@@ -1,8 +1,11 @@
-"""Unofficial Python SDK for Hark Pro (https://hark.com).
+"""Independent Python SDK for Hark Pro (https://hark.com).
 
-A clean, typed client library for *your own* authenticated Hark account -
-the same functionality the official web client (app.hark.com) exposes,
-nothing more.  This project is unofficial and not affiliated with Hark.
+A clean, typed, user-operated client for interacting with Hark Pro's publicly
+reachable web API at app.hark.com using an authenticated account. It is
+intended for user-initiated account actions, not unattended bots, scraping, or
+bulk automation. The project is independent and is not affiliated with or
+endorsed by Hark. Public reachability does not imply official developer-API
+support; see the project documentation and Hark's current Terms of Service.
 
 Quickstart::
 
@@ -35,7 +38,7 @@ This package exposes:
 * :mod:`hark.realtime` - polling-based message/event monitoring
 
 See ``README.md`` for usage, ``docs/AUTH.md`` for authentication details and
-``docs/endpoints.md`` for the complete reverse-engineered endpoint map.
+``docs/endpoints.md`` for the observed web API endpoint map.
 """
 
 from .auth import LEGACY_SESSION_COOKIE_NAME, SESSION_COOKIE_NAME, AsyncAuthService, SyncAuthService
