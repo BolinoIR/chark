@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hark SDK Session Cookie</title>
+    <link rel="stylesheet" href="popup.css">
+    <script src="popup.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>Hark SDK session</h1>
+      <p class="description">
+        Read the session cookie for <code>app.hark.com</code>. Nothing is saved
+        or sent anywhere by this extension.
+      </p>
+
+      <button id="read-token" type="button">Read session token</button>
+
+      <section id="token-panel" hidden>
+        <label for="token">Session token</label>
+        <input id="token" type="password" readonly spellcheck="false" autocomplete="off">
+        <p id="cookie-name" class="cookie-name"></p>
+        <div class="actions">
+          <button id="copy-token" type="button">Copy token</button>
+          <button id="toggle-token" class="secondary" type="button" aria-pressed="false">Show</button>
+          <button id="clear-token" class="secondary" type="button">Clear</button>
+        </div>
+      </section>
+
+      <p id="status" role="status" aria-live="polite">Token is read only after you click the button.</p>
+    </main>
+  </body>
+</html>

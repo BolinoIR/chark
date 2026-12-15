@@ -1,0 +1,88 @@
+:root {
+  color-scheme: light dark;
+  font: 14px/1.45 system-ui, sans-serif;
+}
+
+body {
+  box-sizing: border-box;
+  margin: 0;
+  min-width: 320px;
+  max-width: 380px;
+  padding: 18px;
+}
+
+h1 {
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+
+.description {
+  color: GrayText;
+  margin: 0 0 16px;
+}
+
+button {
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  padding: 9px 12px;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #4f8cff;
+  outline-offset: 2px;
+}
+
+#read-token,
+#copy-token {
+  background: #1769e0;
+  color: white;
+}
+
+.secondary {
+  background: ButtonFace;
+  color: ButtonText;
+}
+
+#token-panel {
+  margin-top: 16px;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 5px;
+}
+
+input {
+  box-sizing: border-box;
+  font: 12px/1.4 ui-monospace, monospace;
+  padding: 8px;
+  width: 100%;
+}
+
+.cookie-name {
+  color: GrayText;
+  font: 12px ui-monospace, monospace;
+  margin: 5px 0 10px;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+#status {
+  color: GrayText;
+  min-height: 1.4em;
+  margin: 12px 0 0;
+}
+
+#status[data-error="true"] {
+  color: #b42318;
+}

@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Hark SDK Session Cookie",
+  "version": "1.0.0",
+  "description": "Read and copy your Hark session cookie for local use with the Hark SDK.",
+  "permissions": [
+    "cookies",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "https://app.hark.com/*"
+  ],
+  "action": {
+    "default_title": "Hark SDK session cookie",
+    "default_popup": "popup.html"
+  }
+}
