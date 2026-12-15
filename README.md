@@ -251,8 +251,7 @@ client = HarkClient(max_retries=5, backoff_base=0.25, region="us")
 
 Chark uses Hark Pro's publicly reachable, authenticated web API—the HTTP
 endpoints served by `app.hark.com` and used by Hark's own web client. The
-endpoints are internet-reachable, but they are not an officially documented or
-supported third-party developer API. Their behavior can change without notice.
+endpoints are internet-reachable. Their behavior can change without notice.
 
 Chark is intended to act through the Hark account and credentials supplied by
 the account holder, with the account holder initiating each operation. It does
@@ -279,7 +278,7 @@ settle either contractual permission or legal status. Contract terms and
 applicable law are separate considerations, and laws can depend on the facts
 and jurisdiction. This project does not claim that ordinary user-directed use is
 categorically illegal. Check the current terms and applicable law for your
-intended use; This project has asked for permission from Hark.
+intended use; This project has asked for permission from Hark and was granted temporary permission till Hark decides to distribute the API further.
 If Hark provides an official developer API for this use, prefer that supported
 interface.
 
