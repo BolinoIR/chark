@@ -1,4 +1,4 @@
-# Chark Pro SDK (unofficial)
+# Chark SDK (unofficial)
 
 [![PyPI version](https://img.shields.io/pypi/v/chark)](https://pypi.org/project/chark/)
 [![Python versions](https://img.shields.io/pypi/pyversions/chark)](https://pypi.org/project/chark/)
