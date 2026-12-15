@@ -1,4 +1,9 @@
-# hark-pro-sdk (unofficial)
+# Chark Pro SDK (unofficial)
+
+[![PyPI version](https://img.shields.io/pypi/v/chark)](https://pypi.org/project/chark/)
+[![Python versions](https://img.shields.io/pypi/pyversions/chark)](https://pypi.org/project/chark/)
+[![Documentation](https://img.shields.io/badge/docs-Furo-blue)](https://chark.protobuf.lol/)
+[![License](https://img.shields.io/github/license/BolinoIR/chark)](LICENSE)
 
 An unofficial, community Python client library for **Hark Pro** — the personal
 AI assistant at [hark.com](https://hark.com) / [app.hark.com](https://app.hark.com).
@@ -32,14 +37,18 @@ verification status in [`docs/endpoints.md`](docs/endpoints.md).
 For copying a browser session cookie into the SDK, see the optional [local Chrome extension](extensions/chrome/README.md).
 
 ```bash
-pip install hark-pro-sdk            # core (httpx; typing_extensions on Python 3.10)
-pip install "hark-pro-sdk[keyring]" # + OS keyring session storage
+pip install chark                    # core (httpx; typing_extensions on Python 3.10)
+pip install "chark[keyring]"         # + OS keyring session storage
 ```
+
+API documentation: **[chark.protobuf.lol](https://chark.protobuf.lol/)**. For
+contributors building the documentation locally, install `.[docs]` and run
+`sphinx-build -W --keep-going -b html docs docs/_build/html`.
 
 From source:
 
 ```bash
-git clone https://github.com/BolinoIR/hark
+git clone https://github.com/BolinoIR/chark
 cd hark
 pip install -e ".[dev]"
 ```

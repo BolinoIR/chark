@@ -111,7 +111,7 @@ That cookie *is* your session — treat it like a password. The SDK stores it
 only in your OS keyring (or a `0600` file), never logs it, and masks it in
 any debug output.
 
-You can also use the optional [local Chrome extension](../extensions/chrome/README.md)
+You can also use the optional [local Chrome extension](https://github.com/BolinoIR/chark/tree/main/extensions/chrome)
 to read and copy a session cookie with an explicit click. It supports the
 current `__Secure-hark.session_token` name as well as the legacy
 `better-auth.session_token` name. The current cookie name is the SDK default;

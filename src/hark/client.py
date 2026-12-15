@@ -60,7 +60,7 @@ log = logging.getLogger("hark.client")
 DEFAULT_BASE_URL = "https://app.hark.com"
 API_PREFIX = "/api"
 DEFAULT_TIMEOUT = httpx.Timeout(30.0, connect=10.0)
-DEFAULT_USER_AGENT = "hark-pro-sdk/0.1.0 (+https://github.com/BolinoIR/hark) unofficial"
+DEFAULT_USER_AGENT = "hark-pro-sdk/0.1.0 (+https://github.com/BolinoIR/chark) unofficial"
 RETRIABLE_STATUS = frozenset({429, 502, 503, 504})
 MAX_RETRIES_DEFAULT = 3
 

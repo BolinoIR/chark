@@ -3,13 +3,13 @@ requires = ["hatchling>=1.24"]
 build-backend = "hatchling.build"
 
 [project]
-name = "hark-pro-sdk"
+name = "chark"
 version = "0.1.0"
 description = "Unofficial, community Python SDK for Hark Pro (hark.com) - authenticated access to your own account only."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
-authors = [{ name = "hark-pro-sdk contributors" }]
+authors = [{ name = "Chark Pro SDK contributors" }]
 keywords = ["hark", "hark-pro", "sdk", "api", "client"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -31,6 +31,11 @@ dependencies = [
 
 [project.optional-dependencies]
 keyring = ["keyring>=24.0"]
+docs = [
+    "sphinx>=8.1",
+    "furo>=2024.8.6",
+    "myst-parser>=4.0",
+]
 dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
@@ -39,8 +44,9 @@ dev = [
 ]
 
 [project.urls]
-Documentation = "https://github.com/BolinoIR/hark/tree/main/docs"
-Source = "https://github.com/BolinoIR/hark"
+Documentation = "https://chark.protobuf.lol/"
+Source = "https://github.com/BolinoIR/chark"
+Issues = "https://github.com/BolinoIR/chark/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/hark"]

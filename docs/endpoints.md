@@ -127,7 +127,7 @@ around=<msgId>                           page centered on a message
 
 Legacy response (snapshot):
 
-```jsonc
+```json
 {
   "type": "snapshot",
   "data": [ /* Message */ ],
@@ -143,7 +143,7 @@ Legacy response (snapshot):
 
 or (incremental):
 
-```jsonc
+```json
 { "type": "patches", "data": [ /* patch ops */ ], "seq": 43, "repliedMessages": [] }
 ```
 
@@ -153,7 +153,7 @@ object keyed by message ID, and `log` supplies display order. The `older` and
 normalizes records to `Message` objects, orders them by `log`, and derives an
 edge cursor from the oldest/newest returned record when needed:
 
-```jsonc
+```json
 {
   "shape": "records",
   "messages": { "<message-id>": { "id": "<message-id>", "role": "user", "content": "...", "timestamp": 1760001000000 } },
@@ -191,7 +191,7 @@ Message fields (🔍): `id`, `createdAt/updatedAt` (epoch ms), `dispatchId`,
 
 Query: `?cid={conversationId}` (mirrors the body's conversation id).
 
-```jsonc
+```json
 {
   "timezone": "America/Los_Angeles",   // client-local IANA zone
   "conversationId": "conv_main",
