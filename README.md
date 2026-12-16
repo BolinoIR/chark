@@ -271,14 +271,14 @@ including scripts, unless explicitly permitted. That clause may be relevant to
 some uses of software clients, but this project is intended for user-directed
 account actions, not unattended automation. Whether a particular user-directed
 client use falls within the terms depends on the use and Hark's current
-policies; the SDK is permitted.
+policies.
 
 Public reachability, account ownership, and valid credentials alone do not
 settle either contractual permission or legal status. Contract terms and
 applicable law are separate considerations, and laws can depend on the facts
 and jurisdiction. This project does not claim that ordinary user-directed use is
 categorically illegal. Check the current terms and applicable law for your
-intended use; This project has asked for permission from Hark and was granted temporary permission till Hark decides to distribute the API further.
+intended use; This project has not asked for permission.
 If Hark provides an official developer API for this use, prefer that supported
 interface.
 
